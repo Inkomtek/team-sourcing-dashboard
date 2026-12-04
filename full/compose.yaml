@@ -1,0 +1,43 @@
+# Nama tetap, agar volume data tidak berubah walau nama folder berbeda.
+name: team_sourcing_hub
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  web:
+    build: .
+    image: team-sourcing-hub
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${HUB_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Sehat = migrate selesai dan gunicorn melayani.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/login/', timeout=3)"]
+      interval: 10s
+      start_period: 20s
+      retries: 5
+
+  scheduler:
+    image: team-sourcing-hub
+    restart: unless-stopped
+    env_file: .env
+    command: ["python", "manage.py", "run_scheduler"]
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  pgdata:

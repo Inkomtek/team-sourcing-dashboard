@@ -1,0 +1,14 @@
+[project]
+name = "team-sourcing-hub"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "django>=5.2,<5.3",
+    "gunicorn>=27",
+    "psycopg[binary]>=3.3,<4",
+    "segno>=1.6",
+    "whitenoise>=6.12",
+]
+
+[tool.uv]
+package = false

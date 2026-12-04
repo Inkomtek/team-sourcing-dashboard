@@ -1,0 +1,59 @@
+{% extends "hub/base.html" %}
+{% block title %}Settings · Team Sourcing Hub{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+
+  <section class="card rounded-2xl p-6 space-y-4">
+    <div>
+      <h2 class="font-bold text-lg">Telegram</h2>
+      <p class="text-xs muted">Bot hanya mengirim data ke anggota yang dihubungkan lewat QR dan diaktifkan Admin.</p>
+    </div>
+
+    {% if not bot_ready %}
+      <p class="text-xs font-semibold px-3 py-2 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">Token bot belum diisi di server (.env).</p>
+    {% elif user.telegram_chat_id %}
+      <div class="text-sm space-y-2">
+        <p>🔗 <b>Terhubung</b> ke Telegram.</p>
+        {% if user.telegram_enabled %}
+          <p class="text-emerald-400 font-semibold">✅ Bot aktif untuk akun Anda.</p>
+        {% else %}
+          <p class="text-amber-400 font-semibold">⏳ Menunggu Admin mengaktifkan bot.</p>
+        {% endif %}
+      </div>
+      <form method="post" class="flex flex-wrap gap-2">
+        {% csrf_token %}
+        <button name="action" value="test" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-4 py-2 rounded-lg text-sm">Kirim tes</button>
+        <button name="action" value="unlink" class="bg-rose-600/80 hover:bg-rose-600 text-white font-semibold px-4 py-2 rounded-lg text-sm">Putuskan</button>
+      </form>
+    {% elif qr %}
+      <ol class="text-xs muted list-decimal pl-4 space-y-1">
+        <li>Scan QR ini dengan kamera HP.</li>
+        <li>Tekan <b>Start</b> di Telegram.</li>
+        <li>Muat ulang halaman ini. Setelah itu tunggu Admin mengaktifkan bot.</li>
+      </ol>
+      <div class="bg-white rounded-xl p-3 w-fit mx-auto">{{ qr|safe }}</div>
+      <p class="text-xs text-center"><a href="{{ link }}" target="_blank" rel="noopener" class="text-blue-400 underline">Buka di Telegram (dari HP/desktop ini)</a></p>
+      <p class="text-[11px] muted text-center">QR ini pribadi dan sekali pakai. Jangan dibagikan.</p>
+    {% else %}
+      <p class="text-xs text-amber-300">TELEGRAM_BOT_USERNAME belum diisi di server (.env).</p>
+    {% endif %}
+  </section>
+
+  <section class="card rounded-2xl p-6 space-y-4">
+    <h2 class="font-bold text-lg">Notifikasi</h2>
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="notify_ready" {% if form.notify_ready.value %}checked{% endif %} class="w-4 h-4">
+        Kabari saya saat harga request saya sudah siap
+      </label>
+      <label class="block text-xs font-semibold">Kabari bila harga belum ada setelah (jam)
+        <input type="number" min="0" name="notify_overdue_hours" value="{{ form.notify_overdue_hours.value }}" class="w-28 mt-1">
+        <span class="block font-normal muted mt-1">0 = mati. {% if user.is_hub_admin %}Sebagai Admin, berlaku untuk semua request.{% else %}Berlaku untuk request milik Anda.{% endif %}</span>
+      </label>
+      {% if form.errors %}<p class="text-xs text-rose-400">{{ form.errors }}</p>{% endif %}
+      <button name="action" value="save" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">Simpan</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

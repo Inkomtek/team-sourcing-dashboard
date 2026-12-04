@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Team Sourcing Hub (HTML)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#090f1e; --card:#131c31; --border:#1f2d4d; --text:#f8fafc; --muted:#94a3b8; --input:#0b1326; }
+    body.light { --bg:#f1f5f9; --card:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --input:#f8fafc; }
+    body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+    .card { background:var(--card); border:1px solid var(--border); }
+    .muted { color:var(--muted); }
+    .sunk { background:var(--input); border:1px solid var(--border); }
+    /* "body" menaikkan spesifisitas di atas preflight Tailwind CDN */
+    body input:not([type=checkbox]), body select, body textarea { background:var(--input); border:1px solid var(--border); color:var(--text); border-radius:.5rem; padding:.45rem .75rem; font-size:.8rem; }
+    body input:focus, body select:focus, body textarea:focus { outline:none; border-color:#3b82f6; }
+    dialog { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:1rem; padding:0; width:min(36rem, calc(100vw - 2rem)); }
+    dialog::backdrop { background:rgba(0,0,0,.6); }
+    #fx { position:fixed; inset:0; pointer-events:none; z-index:40; }
+  </style>
+</head>
+<body class="min-h-screen">
+<canvas id="fx" hidden></canvas>
+
+<header class="bg-[#070c18] border-b border-[#1f2d4d] sticky top-0 z-30 text-white">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-indigo-500 flex items-center justify-center font-bold">IK</div>
+      <div>
+        <h1 class="font-bold leading-tight">Team Sourcing &amp; Pricing Hub</h1>
+        <p class="text-xs text-slate-400"><span id="season"></span> · versi HTML (data di browser ini)</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <button data-action="theme" id="themeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg px-2.5 py-1.5">🌙</button>
+      <label class="sr-only" for="who">Masuk sebagai</label>
+      <select id="who" class="!bg-slate-800 !border-slate-700 !text-white"></select>
+      <button data-action="open-settings" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">👥 User, Tim &amp; Backup</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-6 space-y-6 relative z-10">
+  <div id="flash"></div>
+  <div id="reminders"></div>
+  <section id="stats" class="grid grid-cols-2 sm:grid-cols-5 gap-4"></section>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <section class="lg:col-span-4 card rounded-xl p-5 h-fit">
+      <h2 class="font-bold mb-1">Upload Kebutuhan Baru</h2>
+      <p class="text-xs muted mb-4">Isi nama PT &amp; detail barang agar Admin langsung notice.</p>
+      <form id="newForm" class="space-y-3">
+        <label class="block text-xs font-semibold">Nama PT User *<input name="pt" list="pt-list" autocomplete="off" required maxlength="200" placeholder="Contoh: PT Siloam International Hospitals" class="w-full mt-1"></label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block text-xs font-semibold">Kategori *<select name="category" class="w-full mt-1"><option>Project</option><option>Retail</option></select></label>
+          <label class="block text-xs font-semibold">Target Deadline<input type="date" name="deadline" class="w-full mt-1"></label>
+        </div>
+        <label class="block text-xs font-semibold">Detail Kebutuhan / Spesifikasi *<textarea name="items" rows="3" required placeholder="Contoh: 20 unit Laptop i5 RAM 16GB..." class="w-full mt-1"></textarea></label>
+        <label class="block text-xs font-semibold">Catatan Sales<input name="note" maxlength="300" placeholder="Contoh: butuh penawaran cepat minggu ini" class="w-full mt-1"></label>
+        <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-lg text-sm">+ Kirim ke Admin</button>
+      </form>
+    </section>
+
+    <section class="lg:col-span-8 space-y-4">
+      <nav id="tabs" class="card rounded-xl p-2 flex flex-wrap gap-2"></nav>
+      <form id="filters" class="card rounded-xl p-3 flex flex-wrap items-center gap-2">
+        <select name="category"><option value="">Semua Kategori</option><option>Project</option><option>Retail</option></select>
+        <select name="time"><option value="">Semua Waktu</option><option value="1">Hari Ini</option><option value="7">7 Hari</option><option value="30">30 Hari</option></select>
+        <select name="status"></select>
+        <select name="creator"></select>
+        <select name="deadline"><option value="">Semua Deadline</option><option value="soon">Deadline ≤ 3 hari</option><option value="overdue">Lewat deadline</option></select>
+        <input name="q" placeholder="Cari PT, barang, vendor, kode Odoo..." class="flex-1 min-w-[10rem]">
+      </form>
+      <div id="altBanner"></div>
+      <div id="list" class="space-y-4"></div>
+    </section>
+  </div>
+</main>
+
+<datalist id="pt-list"></datalist>
+<datalist id="vendor-list"></datalist>
+
+<dialog id="dlg"><div id="dlgBody" class="p-6 space-y-4"></div></dialog>
+
+<script>
+"use strict";
+// ---------- Penyimpanan ----------
+const KEY = "tsh_html_v1", WHO_KEY = "tsh_html_who";
+const STATUSES = [["WAITING", "Menunggu Harga"], ["CHECKING", "Proses Cek Vendor"], ["ALTERNATIVE", "Unit Kosong / Ada Pengganti"], ["READY", "Harga Siap"], ["CLOSED", "Close / Selesai"]];
+const STATUS_LABEL = Object.fromEntries(STATUSES);
+const DAY = 864e5, ARCHIVE_DAYS = 2, REMIND_COOLDOWN = 30 * 60e3;
+
+function seed() {
+  return {
+    seq: 0,
+    users: [
+      { id: "u1", name: "Ibunda Clarin", role: "ADMIN" },
+      { id: "u2", name: "Mas Arsa", role: "SALES" },
+      { id: "u3", name: "Bang Irwan", role: "SALES" },
+    ],
+    teams: [{ id: "t1", name: "Tim A", members: ["u1", "u2"] }],
+    requests: [],
+    reminders: [],
+  };
+}
+
+let db;
+function load() {
+  try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { db = seed(); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch { flash("Gagal menyimpan: penyimpanan browser penuh atau diblokir. Export backup sekarang.", true); }
+  render();
+}
+// Tab lain mengubah data -> tampilkan ulang.
+addEventListener("storage", e => { if (e.key === KEY) { load(); render(); } });
+
+// ---------- Bantuan ----------
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const now = () => Date.now();
+const fmt = t => new Date(t).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmtDate = d => d ? new Date(d + "T00:00").toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+const rupiah = n => (n === null || n === undefined || n === "") ? "" : "Rp " + Math.round(Number(n)).toLocaleString("id-ID");
+const todayStr = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const addDays = (s, n) => { const d = new Date(s + "T00:00"); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+const user = id => db.users.find(u => u.id === id);
+const userName = id => user(id)?.name ?? "(user dihapus)";
+const me = () => user(localStorage.getItem(WHO_KEY)) || db.users[0];
+const isAdmin = u => u?.role === "ADMIN";
+const canManage = (u, r) => isAdmin(u) || r.salesId === u?.id;
+const code = r => "REQ-" + String(r.n).padStart(4, "0");
+
+function isArchived(r) {
+  if (r.status === "CLOSED") return true;
+  return r.status === "READY" && r.readyAt && now() - r.readyAt > ARCHIVE_DAYS * DAY;
+}
+const isOpen = r => r.status !== "READY" && r.status !== "CLOSED";
+const isStale = r => isOpen(r) && now() - r.createdAt > 2 * DAY;
+const isOverdue = r => isOpen(r) && r.deadline && r.deadline < todayStr();
+
+function teamAdmins(salesId) {
+  const teams = db.teams.filter(t => t.members.includes(salesId));
+  const admins = db.users.filter(isAdmin);
+  if (!teams.length) return admins;
+  return admins.filter(a => teams.some(t => t.members.includes(a.id)));
+}
+
+function log(r, action) { r.history.unshift({ by: me().id, action, at: now() }); }
+function setStatus(r, status) {
+  if (r.status === status) return;
+  r.status = status;
+  r.readyAt = status === "READY" ? now() : null;
+  log(r, `Ubah status ke "${STATUS_LABEL[status]}"`);
+}
+
+let flashTimer;
+function flash(msg, err) {
+  $("#flash").innerHTML = `<div class="rounded-xl px-4 py-3 text-sm font-semibold ${err ? "bg-rose-500/15 text-rose-300 border border-rose-500/40" : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/40"}">${esc(msg)}</div>`;
+  clearTimeout(flashTimer); flashTimer = setTimeout(() => { $("#flash").innerHTML = ""; }, 5000);
+}
+function deny() { flash("Tidak diizinkan untuk peran Anda.", true); }
+const findReq = id => db.requests.find(r => r.id === id);
+const findPrice = (r, id) => r.prices.find(p => p.id === id);
+
+// ---------- Tampilan ----------
+let tab = "active";
+const TABS = [["active", "Aktif"], ["mine", "Kebutuhan Saya"], ["admin", "Tugas Admin"], ["archive", "✅ Selesai / Arsip"]];
+
+function filtered() {
+  const f = Object.fromEntries(new FormData($("#filters")));
+  const q = f.q.trim().toLowerCase(), u = me(), today = todayStr();
+  return db.requests.filter(r => {
+    if (f.category && r.category !== f.category) return false;
+    if (f.status && r.status !== f.status) return false;
+    if (f.time && now() - r.createdAt > Number(f.time) * DAY) return false;
+    if (f.creator && r.salesId !== f.creator) return false;
+    if (f.deadline === "soon" && !(isOpen(r) && r.deadline && r.deadline >= today && r.deadline <= addDays(today, 3))) return false;
+    if (f.deadline === "overdue" && !isOverdue(r)) return false;
+    if (tab === "mine" && r.salesId !== u.id) return false;
+    if (tab === "admin" && r.status === "READY") return false;
+    if (q) {
+      // Cari juga di harga lama (termasuk arsip), agar tahu barang ini pernah ditanya ke siapa.
+      const hay = [r.pt, r.items, ...r.prices.flatMap(p => [p.vendor, p.odoo, p.note])].join(" ").toLowerCase();
+      return hay.includes(q);
+    }
+    return isArchived(r) === (tab === "archive");
+  }).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function statusClass(s) {
+  return { READY: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40", CHECKING: "bg-blue-500/20 text-blue-300 border-blue-500/40",
+           ALTERNATIVE: "bg-orange-500/20 text-orange-300 border-orange-500/40", CLOSED: "bg-slate-500/20 text-slate-300 border-slate-500/40" }[s]
+    || "bg-amber-500/20 text-amber-300 border-amber-500/40";
+}
+
+function card(r, u, q) {
+  const manage = canManage(u, r);
+  const prices = r.prices.map(p => `
+    <div class="border rounded-lg px-3.5 py-2.5 text-xs space-y-1.5 ${p.chosen ? "ring-2 ring-yellow-400 " : ""}${p.alt ? "bg-orange-500/10 border-orange-500/40" : "bg-emerald-500/10 border-emerald-500/30"}">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          ${p.chosen ? `<span class="px-1.5 py-0.5 rounded bg-yellow-400 text-slate-900 text-[10px] font-bold">⭐ DIPAKAI</span>` : ""}
+          ${p.alt ? `<span class="px-1.5 py-0.5 rounded bg-orange-500 text-white text-[10px] font-bold">PENGGANTI</span>` : ""}
+          <b class="${p.alt ? "text-orange-300" : "text-emerald-300"}">${esc(p.vendor)}</b>
+          ${p.odoo ? `<span class="px-2 py-0.5 rounded sunk text-[10px] font-mono">Odoo: ${esc(p.odoo)}</span>` : ""}
+        </div>
+        <div class="flex items-center gap-2">
+          <b class="text-sm ${p.alt ? "text-orange-300" : "text-emerald-400"}">${esc(rupiah(p.amount))}</b>${p.price ? `<span class="muted">${esc(p.price)}</span>` : ""}
+          ${manage ? `<button data-action="choose" data-r="${r.id}" data-p="${p.id}" class="px-2 py-0.5 rounded bg-yellow-400/20 hover:bg-yellow-400/40 text-yellow-300 text-[11px] font-semibold">${p.chosen ? "Batal" : "⭐ Pakai"}</button>` : ""}
+          ${isAdmin(u) ? `<button data-action="edit-price" data-r="${r.id}" data-p="${p.id}" title="Edit harga" class="px-2 py-0.5 rounded sunk text-[11px]">✏️</button>
+            <button data-action="delete-price" data-r="${r.id}" data-p="${p.id}" title="Hapus harga" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-[11px]">🗑️</button>` : ""}
+        </div>
+      </div>
+      ${p.note ? `<p class="whitespace-pre-line border-t border-white/10 pt-1.5">${esc(p.note)}</p>` : ""}
+    </div>`).join("") || `<p class="text-xs muted italic">Belum ada input harga dari Admin.</p>`;
+
+  const priceForm = isAdmin(u) ? `
+    <form data-form="price" data-r="${r.id}" class="space-y-2 pt-1">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <input name="vendor" list="vendor-list" autocomplete="off" required maxlength="200" placeholder="Nama Vendor / Barang Pengganti" class="sm:col-span-4">
+        <input name="odoo" maxlength="60" placeholder="Kode Odoo" class="sm:col-span-2">
+        <input name="amount" type="number" min="0" step="1" required inputmode="numeric" placeholder="Harga Rp (mis: 12500000)" class="sm:col-span-3">
+        <input name="price" maxlength="60" placeholder="Ket. (/unit, incl PPN)" class="sm:col-span-3">
+      </div>
+      <textarea name="note" rows="2" placeholder="Note / Spesifikasi lengkap / Lead time..." class="w-full"></textarea>
+      <div class="flex flex-wrap gap-2">
+        <button name="alt" value="0" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-2 text-xs font-semibold">+ Tambah Harga Vendor</button>
+        <button name="alt" value="1" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg px-3 py-2 text-xs font-semibold">🔄 Unit Kosong (Ajukan Pengganti)</button>
+      </div>
+    </form>` : "";
+
+  return `
+  <article class="card rounded-xl p-5 space-y-3">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">
+          <span class="muted font-bold">${code(r)}</span>
+          <span class="px-2 py-0.5 rounded-md ${r.category === "Project" ? "bg-indigo-500/20 text-indigo-300" : "bg-teal-500/20 text-teal-300"}">${esc(r.category)}</span>
+          <span class="px-2.5 py-0.5 rounded-full border ${statusClass(r.status)}">${STATUS_LABEL[r.status]}</span>
+          ${q && isArchived(r) ? `<span class="px-2.5 py-0.5 rounded-full bg-slate-500/20 text-slate-300 border border-slate-500/40">Arsip</span>` : ""}
+          ${isOverdue(r) ? `<span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white">⏰ Lewat deadline</span>` : ""}
+          ${isStale(r) ? `<span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ &gt;2 hari belum siap</span>` : ""}
+        </div>
+        <h3 class="font-bold mt-1 break-words">${esc(r.pt)}</h3>
+        <p class="text-xs muted">Oleh <b>${esc(userName(r.salesId))}</b> · Dibuat ${fmt(r.createdAt)} · Deadline ${fmtDate(r.deadline)}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button data-action="duplicate" data-r="${r.id}" title="Buat request baru dengan isi yang sama" class="px-2.5 py-1.5 rounded-lg sunk text-xs font-semibold">⧉ Duplikat</button>
+        ${manage ? `
+          ${r.status !== "CLOSED" ? `<button data-action="remind" data-r="${r.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-xs font-semibold">🔔 ${isAdmin(u) ? "Info Sales" : "Remind Admin"}</button>` : ""}
+          <button data-action="edit" data-r="${r.id}" class="px-2.5 py-1.5 rounded-lg sunk text-xs font-semibold">✏️ Edit</button>
+          <button data-action="delete" data-r="${r.id}" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-semibold">🗑️ Hapus</button>
+          <select data-action="status" data-r="${r.id}" aria-label="Ubah status">${STATUSES.map(([v, l]) => `<option value="${v}" ${r.status === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}
+      </div>
+    </div>
+    <div class="sunk rounded-lg p-3 text-sm">
+      <p class="font-medium whitespace-pre-line break-words">${esc(r.items)}</p>
+      ${r.note ? `<p class="text-xs muted mt-1">Catatan Sales: ${esc(r.note)}</p>` : ""}
+    </div>
+    <div class="space-y-2">
+      <p class="text-xs font-bold uppercase tracking-wide muted">Harga Vendor</p>
+      ${prices}
+      ${priceForm}
+    </div>
+    <details class="pt-2 border-t border-[var(--border)]">
+      <summary class="text-[11px] font-semibold muted cursor-pointer">Riwayat Aktivitas (${r.history.length})</summary>
+      <div class="space-y-0.5 max-h-32 overflow-y-auto mt-1">
+        ${r.history.map(h => `<p class="text-[11px] muted">• <b>${esc(userName(h.by))}</b>: ${esc(h.action)} (${fmt(h.at)})</p>`).join("")}
+      </div>
+    </details>
+  </article>`;
+}
+
+function render() {
+  const u = me();
+  // Header & pilihan user
+  $("#who").innerHTML = db.users.map(x => `<option value="${x.id}" ${x.id === u.id ? "selected" : ""}>${esc(x.name)} · ${x.role === "ADMIN" ? "Admin" : "Sales"}</option>`).join("");
+
+  // Statistik
+  const R = db.requests, total = R.length, cnt = s => R.filter(r => r.status === s).length, ready = cnt("READY");
+  const stat = (label, val, cls) => `<div class="card rounded-xl p-4"><p class="text-xs ${cls}">${label}</p><p class="text-2xl font-bold mt-1 ${cls}">${val}</p></div>`;
+  $("#stats").innerHTML = stat("Total Request", total, "") + stat("Menunggu Harga", cnt("WAITING"), "text-amber-400")
+    + stat("Harga Siap", `${ready} <span class="text-sm">(${total ? Math.round(ready / total * 100) : 0}%)</span>`, "text-emerald-400")
+    + stat("Project", R.filter(r => r.category === "Project").length, "text-blue-400") + stat("Retail", R.filter(r => r.category === "Retail").length, "text-teal-400");
+
+  // Pengingat untuk saya
+  const mine = db.reminders.filter(m => m.to === u.id && !m.read);
+  $("#reminders").innerHTML = mine.length ? `
+    <div class="rounded-xl px-4 py-3 text-sm bg-amber-500/15 border border-amber-500/40 text-amber-200 space-y-1">
+      <div class="flex items-center justify-between gap-2"><b>🔔 ${mine.length} pengingat untuk Anda</b>
+        <button data-action="read-reminders" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-900 text-xs font-bold">Tandai dibaca</button></div>
+      ${mine.map(m => { const r = findReq(m.reqId); return `<p class="text-xs">• ${esc(userName(m.from))}: ${r ? esc(code(r) + " " + r.pt) : "(request dihapus)"} (${fmt(m.at)})</p>`; }).join("")}
+    </div>` : "";
+
+  // Tab & filter
+  $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-action="tab" data-tab="${k}" class="px-3.5 py-2 rounded-lg text-xs font-bold ${tab === k ? "bg-blue-600 text-white" : "sunk"}">${l}</button>`).join("");
+  const keep = (sel, html) => { const el = $(sel), v = el.value; el.innerHTML = html; el.value = [...el.options].some(o => o.value === v) ? v : ""; };
+  keep('#filters [name=status]', `<option value="">Semua Status</option>` + STATUSES.map(([v, l]) => `<option value="${v}">${l}</option>`).join(""));
+  keep('#filters [name=creator]', `<option value="">Semua Pembuat</option>` + db.users.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join(""));
+
+  // Autocomplete: terbaru dulu, unik
+  const uniq = arr => [...new Set(arr.map(s => s.trim()).filter(Boolean))].slice(0, 300);
+  const byNew = [...R].sort((a, b) => b.createdAt - a.createdAt);
+  $("#pt-list").innerHTML = uniq(byNew.map(r => r.pt)).map(v => `<option value="${esc(v)}">`).join("");
+  $("#vendor-list").innerHTML = uniq(R.flatMap(r => r.prices).sort((a, b) => b.at - a.at).map(p => p.vendor)).map(v => `<option value="${esc(v)}">`).join("");
+
+  const alt = cnt("ALTERNATIVE");
+  $("#altBanner").innerHTML = alt && tab !== "archive" ? `<button data-action="show-alt" class="w-full text-left bg-orange-500/15 border border-orange-500/40 text-orange-300 rounded-xl px-4 py-3 text-xs font-semibold">🔄 ${alt} request unitnya kosong &amp; ada opsi pengganti. Lihat →</button>` : "";
+
+  const q = $("#filters [name=q]").value.trim();
+  const rows = filtered();
+  $("#list").innerHTML = rows.length ? rows.map(r => card(r, u, q)).join("") : `<div class="card rounded-xl p-8 text-center text-sm muted">Belum ada data sesuai filter.</div>`;
+}
+
+// ---------- Aksi ----------
+$("#newForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  if (!f.pt.trim() || !f.items.trim()) return flash("Lengkapi Nama PT dan detail kebutuhan.", true);
+  const r = { id: uid(), n: ++db.seq, pt: f.pt.trim(), category: f.category, salesId: me().id, deadline: f.deadline || null,
+              items: f.items.trim(), note: f.note.trim(), status: "WAITING", createdAt: now(), readyAt: null, prices: [], history: [] };
+  log(r, "Membuat request kebutuhan");
+  db.requests.push(r);
+  e.target.reset();
+  save();
+  flash(`${code(r)} terkirim ke Admin.`);
+});
+
+$("#filters").addEventListener("input", render);
+$("#filters").addEventListener("submit", e => e.preventDefault());
+$("#who").addEventListener("change", e => { try { localStorage.setItem(WHO_KEY, e.target.value); } catch {} tab = "active"; render(); });
+
+document.addEventListener("submit", e => {
+  const form = e.target.closest("[data-form=price]");
+  if (!form) return;
+  e.preventDefault();
+  if (!isAdmin(me())) return deny();
+  const r = findReq(form.dataset.r), f = Object.fromEntries(new FormData(form)), amount = Number(f.amount);
+  if (!f.vendor.trim() || !(amount >= 0) || f.amount === "") return flash("Isi Nama Vendor/Barang dan Harga (angka ≥ 0).", true);
+  const alt = e.submitter?.value === "1";
+  const p = { id: uid(), vendor: f.vendor.trim(), odoo: f.odoo.trim(), amount: Math.round(amount), price: f.price.trim(), note: f.note.trim(), alt, chosen: false, by: me().id, at: now() };
+  r.prices.push(p);
+  const shown = rupiah(p.amount) + (p.price ? " " + p.price : "");
+  if (alt) { log(r, `Unit kosong, ajukan pengganti: ${p.vendor} (${shown})`); setStatus(r, "ALTERNATIVE"); }
+  else { log(r, `Input harga vendor ${p.vendor} (${shown})`); if (r.status === "WAITING") setStatus(r, "CHECKING"); }
+  save();
+});
+
+document.addEventListener("change", e => {
+  const el = e.target.closest("[data-action=status]");
+  if (!el) return;
+  const r = findReq(el.dataset.r);
+  if (!canManage(me(), r)) return deny();
+  setStatus(r, el.value);
+  save();
+});
+
+const confirmArm = new WeakSet();
+function armed(btn, label) {
+  // Konfirmasi dua klik, karena dialog confirm() tidak selalu tersedia.
+  if (confirmArm.has(btn)) return true;
+  confirmArm.add(btn); btn.textContent = label;
+  return false;
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-action]");
+  if (!b || b.tagName === "SELECT") return;
+  const u = me(), r = b.dataset.r && findReq(b.dataset.r);
+  switch (b.dataset.action) {
+    case "tab": tab = b.dataset.tab; render(); break;
+    case "theme": toggleTheme(); break;
+    case "show-alt": $("#filters [name=status]").value = "ALTERNATIVE"; render(); break;
+    case "open-settings": openSettings(); break;
+    case "read-reminders": db.reminders.forEach(m => { if (m.to === u.id) m.read = true; }); save(); break;
+
+    case "duplicate": {
+      const n = { id: uid(), n: ++db.seq, pt: r.pt, category: r.category, salesId: u.id, deadline: null, items: r.items, note: r.note,
+                  status: "WAITING", createdAt: now(), readyAt: null, prices: [], history: [] };
+      log(n, `Membuat request (duplikat dari ${code(r)})`);
+      db.requests.push(n); save(); flash(`${code(n)} dibuat dari ${code(r)}.`);
+      break;
+    }
+    case "remind": {
+      if (!canManage(u, r)) return deny();
+      const recent = db.reminders.some(m => m.reqId === r.id && m.from === u.id && now() - m.at < REMIND_COOLDOWN);
+      if (recent) return flash("Pengingat untuk request ini sudah dikirim kurang dari 30 menit lalu.", true);
+      const targets = (isAdmin(u) ? [user(r.salesId)] : teamAdmins(r.salesId)).filter(t => t && t.id !== u.id);
+      if (!targets.length) return flash("Tidak ada penerima. Atur tim di menu User & Tim.", true);
+      targets.forEach(t => db.reminders.push({ id: uid(), reqId: r.id, from: u.id, to: t.id, at: now(), read: false }));
+      log(r, `Remind ke ${targets.map(t => t.name).join(", ")}`);
+      save(); flash(`Pengingat dikirim ke ${targets.map(t => t.name).join(", ")}. Muncul saat mereka membuka dashboard ini.`);
+      break;
+    }
+    case "edit": if (!canManage(u, r)) return deny(); openEditRequest(r); break;
+    case "delete":
+      if (!canManage(u, r)) return deny();
+      if (!isAdmin(u) && r.prices.length) return flash("Request yang sudah ada harga hanya bisa dihapus Admin.", true);
+      if (!armed(b, "Yakin hapus?")) return;
+      db.requests = db.requests.filter(x => x.id !== r.id);
+      db.reminders = db.reminders.filter(m => m.reqId !== r.id);
+      save(); flash(`${code(r)} dihapus.`);
+      break;
+    case "choose": {
+      if (!canManage(u, r)) return deny();
+      const p = findPrice(r, b.dataset.p), chosen = !p.chosen;
+      r.prices.forEach(x => { x.chosen = false; });
+      p.chosen = chosen;
+      log(r, `${chosen ? "Pakai" : "Batal pakai"} harga ${p.vendor} (${rupiah(p.amount)})`);
+      save(); break;
+    }
+    case "edit-price": if (!isAdmin(u)) return deny(); openEditPrice(r, findPrice(r, b.dataset.p)); break;
+    case "delete-price": {
+      if (!isAdmin(u)) return deny();
+      if (!armed(b, "Yakin?")) return;
+      const p = findPrice(r, b.dataset.p);
+      r.prices = r.prices.filter(x => x.id !== p.id);
+      log(r, `Hapus harga vendor ${p.vendor}`);
+      save(); break;
+    }
+  }
+});
+
+// ---------- Dialog edit ----------
+const dlg = $("#dlg");
+function openDialog(html, onSubmit) {
+  $("#dlgBody").innerHTML = html;
+  const form = $("#dlgBody form");
+  form.onsubmit = e => { e.preventDefault(); if (onSubmit(Object.fromEntries(new FormData(form))) !== false) { dlg.close(); save(); } };
+  $("#dlgBody [data-close]").onclick = () => dlg.close();
+  dlg.showModal();
+}
+const btns = `<div class="flex gap-2"><button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">Simpan</button><button type="button" data-close class="sunk px-4 py-2 rounded-lg text-sm font-semibold">Batal</button></div>`;
+
+function changes(obj, next, labels) {
+  const diff = Object.keys(labels).filter(k => String(obj[k] ?? "") !== String(next[k] ?? ""));
+  diff.forEach(k => { obj[k] = next[k]; });
+  return diff.map(k => labels[k]).join(", ");
+}
+
+function openEditRequest(r) {
+  openDialog(`
+    <h2 class="font-bold text-lg">Edit ${code(r)}</h2>
+    <form class="space-y-3">
+      <label class="block text-xs font-semibold">Nama PT User *<input name="pt" list="pt-list" required maxlength="200" value="${esc(r.pt)}" class="w-full mt-1"></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-xs font-semibold">Kategori *<select name="category" class="w-full mt-1">${["Project", "Retail"].map(c => `<option ${r.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+        <label class="block text-xs font-semibold">Target Deadline<input type="date" name="deadline" value="${esc(r.deadline || "")}" class="w-full mt-1"></label>
+      </div>
+      <label class="block text-xs font-semibold">Detail Kebutuhan *<textarea name="items" rows="5" required class="w-full mt-1">${esc(r.items)}</textarea></label>
+      <label class="block text-xs font-semibold">Catatan Sales<input name="note" maxlength="300" value="${esc(r.note)}" class="w-full mt-1"></label>
+      ${btns}
+    </form>`, f => {
+    if (!f.pt.trim() || !f.items.trim()) { flash("Nama PT dan detail wajib diisi.", true); return false; }
+    const c = changes(r, { pt: f.pt.trim(), category: f.category, deadline: f.deadline || null, items: f.items.trim(), note: f.note.trim() },
+                      { pt: "Nama PT", category: "Kategori", deadline: "Deadline", items: "Detail kebutuhan", note: "Catatan sales" });
+    if (c) log(r, `Edit request: ${c}`);
+  });
+}
+
+function openEditPrice(r, p) {
+  openDialog(`
+    <h2 class="font-bold text-lg">Edit Harga Vendor</h2>
+    <p class="text-xs muted">${code(r)} · ${esc(r.pt)}</p>
+    <form class="space-y-3">
+      <label class="block text-xs font-semibold">Nama Vendor / Barang *<input name="vendor" list="vendor-list" required maxlength="200" value="${esc(p.vendor)}" class="w-full mt-1"></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-xs font-semibold">Kode Odoo<input name="odoo" maxlength="60" value="${esc(p.odoo)}" class="w-full mt-1"></label>
+        <label class="block text-xs font-semibold">Harga Rp *<input name="amount" type="number" min="0" step="1" required value="${esc(p.amount)}" class="w-full mt-1"></label>
+      </div>
+      <label class="block text-xs font-semibold">Keterangan harga<input name="price" maxlength="60" value="${esc(p.price)}" class="w-full mt-1"></label>
+      <label class="block text-xs font-semibold">Note<textarea name="note" rows="4" class="w-full mt-1">${esc(p.note)}</textarea></label>
+      ${btns}
+    </form>`, f => {
+    const amount = Number(f.amount);
+    if (!f.vendor.trim() || f.amount === "" || !(amount >= 0)) { flash("Isi vendor dan harga (angka ≥ 0).", true); return false; }
+    const c = changes(p, { vendor: f.vendor.trim(), odoo: f.odoo.trim(), amount: Math.round(amount), price: f.price.trim(), note: f.note.trim() },
+                      { vendor: "Vendor", odoo: "Kode Odoo", amount: "Harga", price: "Keterangan", note: "Note" });
+    if (c) log(r, `Edit harga ${p.vendor} (${rupiah(p.amount)}): ${c}`);
+  });
+}
+
+// ---------- User, Tim & Backup ----------
+function openSettings() {
+  const admin = isAdmin(me());
+  $("#dlgBody").innerHTML = `
+    <div class="flex items-center justify-between"><h2 class="font-bold text-lg">User, Tim &amp; Backup</h2><button data-close class="sunk px-3 py-1 rounded-lg text-sm">Tutup</button></div>
+    ${admin ? "" : `<p class="text-xs text-amber-300">Hanya Admin yang bisa mengubah user dan tim.</p>`}
+    <section class="space-y-2">
+      <h3 class="font-semibold text-sm">User</h3>
+      ${db.users.map(x => `<div class="flex items-center gap-2 text-sm">
+        <input data-user-name="${x.id}" value="${esc(x.name)}" maxlength="60" class="flex-1" ${admin ? "" : "disabled"}>
+        <select data-user-role="${x.id}" ${admin ? "" : "disabled"}><option value="SALES" ${x.role === "SALES" ? "selected" : ""}>Sales</option><option value="ADMIN" ${x.role === "ADMIN" ? "selected" : ""}>Admin</option></select>
+        ${admin ? `<button data-del-user="${x.id}" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-xs">Hapus</button>` : ""}</div>`).join("")}
+      ${admin ? `<button data-add-user class="px-3 py-1.5 rounded-lg sunk text-xs font-semibold">+ Tambah user</button>` : ""}
+    </section>
+    <section class="space-y-2">
+      <h3 class="font-semibold text-sm">Tim <span class="muted font-normal text-xs">(Remind dari Sales dikirim ke Admin satu tim; tanpa tim ke semua Admin)</span></h3>
+      ${db.teams.map(t => `<div class="sunk rounded-lg p-3 space-y-2">
+        <div class="flex gap-2"><input data-team-name="${t.id}" value="${esc(t.name)}" maxlength="60" class="flex-1" ${admin ? "" : "disabled"}>
+        ${admin ? `<button data-del-team="${t.id}" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-xs">Hapus</button>` : ""}</div>
+        <div class="flex flex-wrap gap-3 text-xs">${db.users.map(x => `<label class="flex items-center gap-1"><input type="checkbox" data-team="${t.id}" data-member="${x.id}" ${t.members.includes(x.id) ? "checked" : ""} ${admin ? "" : "disabled"}>${esc(x.name)} <span class="muted">(${x.role === "ADMIN" ? "Admin" : "Sales"})</span></label>`).join("")}</div>
+      </div>`).join("")}
+      ${admin ? `<button data-add-team class="px-3 py-1.5 rounded-lg sunk text-xs font-semibold">+ Tambah tim</button>` : ""}
+    </section>
+    <section class="space-y-2">
+      <h3 class="font-semibold text-sm">Backup</h3>
+      <p class="text-xs muted">Data hanya tersimpan di browser ini. Hapus data browser = data hilang. Export rutin.</p>
+      <div class="flex flex-wrap gap-2">
+        <button data-export class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold">Export JSON</button>
+        <label class="px-3 py-1.5 rounded-lg sunk text-xs font-semibold cursor-pointer">Import JSON<input type="file" accept="application/json" data-import hidden></label>
+      </div>
+      <textarea data-export-out rows="3" readonly hidden class="w-full font-mono text-[11px]"></textarea>
+    </section>`;
+  dlg.showModal();
+}
+
+dlg.addEventListener("click", e => {
+  const t = e.target;
+  if (t.closest("[data-close]")) return dlg.close();
+  if (!t.closest("[data-add-user],[data-del-user],[data-add-team],[data-del-team],[data-export]")) return;
+  if (t.dataset.export !== undefined) {
+    const json = JSON.stringify(db, null, 1), name = `team-sourcing-backup-${todayStr()}.json`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name; a.click();
+    const out = dlg.querySelector("[data-export-out]"); out.hidden = false; out.value = json; // cadangan bila unduhan diblokir: salin manual
+    return;
+  }
+  if (!isAdmin(me())) return deny();
+  if (t.dataset.addUser !== undefined) db.users.push({ id: uid(), name: "User baru", role: "SALES" });
+  if (t.dataset.addTeam !== undefined) db.teams.push({ id: uid(), name: "Tim baru", members: [] });
+  if (t.dataset.delTeam) db.teams = db.teams.filter(x => x.id !== t.dataset.delTeam);
+  if (t.dataset.delUser) {
+    const id = t.dataset.delUser;
+    if (db.requests.some(r => r.salesId === id)) return flash("User masih punya request. Pindahkan atau hapus request-nya dulu.", true);
+    if (db.users.filter(isAdmin).length === 1 && isAdmin(user(id))) return flash("Minimal harus ada satu Admin.", true);
+    db.users = db.users.filter(x => x.id !== id);
+    db.teams.forEach(tm => { tm.members = tm.members.filter(m => m !== id); });
+  }
+  save(); openSettings();
+});
+
+dlg.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.import !== undefined) {
+    const file = t.files[0]; if (!file) return;
+    file.text().then(txt => {
+      const data = JSON.parse(txt);
+      if (!Array.isArray(data.users) || !Array.isArray(data.requests) || !Array.isArray(data.teams)) throw new Error("format");
+      db = { reminders: [], seq: 0, ...data };
+      db.seq = Math.max(db.seq, ...db.requests.map(r => r.n), 0);
+      save(); dlg.close(); flash(`Import berhasil: ${db.requests.length} request.`);
+    }).catch(() => flash("File bukan backup yang valid.", true));
+    return;
+  }
+  if (!isAdmin(me())) return;
+  if (t.dataset.userName) { const x = user(t.dataset.userName); x.name = t.value.trim() || x.name; }
+  if (t.dataset.userRole) {
+    const x = user(t.dataset.userRole);
+    if (x.role === "ADMIN" && t.value !== "ADMIN" && db.users.filter(isAdmin).length === 1) { flash("Minimal harus ada satu Admin.", true); return openSettings(); }
+    x.role = t.value;
+  }
+  if (t.dataset.teamName) { const x = db.teams.find(m => m.id === t.dataset.teamName); x.name = t.value.trim() || x.name; }
+  if (t.dataset.team) {
+    const x = db.teams.find(m => m.id === t.dataset.team), id = t.dataset.member;
+    x.members = t.checked ? [...new Set([...x.members, id])] : x.members.filter(m => m !== id);
+  }
+  save(); openSettings();
+});
+
+// ---------- Tema & musim ----------
+function toggleTheme() {
+  const light = document.body.classList.toggle("light");
+  try { localStorage.setItem("tsh_theme", light ? "light" : "dark"); } catch {}
+  $("#themeBtn").textContent = light ? "☀️" : "🌙";
+}
+try { if (localStorage.getItem("tsh_theme") === "light") toggleTheme(); } catch {}
+
+const SEASONS = { 1: ["Spring", "🌸"], 2: ["Summer", "☀️"], 3: ["Fall", "🍂"], 4: ["Winter", "❄️"] };
+const [seasonName, seasonEmoji] = SEASONS[Math.floor(new Date().getMonth() / 3) + 1];
+$("#season").textContent = `${seasonEmoji} ${seasonName} season`;
+if (seasonName === "Winter" && !matchMedia("(prefers-reduced-motion: reduce)").matches) (function snow() {
+  const c = $("#fx"); c.hidden = false;
+  const ctx = c.getContext("2d");
+  let w = c.width = innerWidth, h = c.height = innerHeight;
+  addEventListener("resize", () => { w = c.width = innerWidth; h = c.height = innerHeight; });
+  const f = Array.from({ length: 40 }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 2.2 + .8, s: Math.random() * .7 + .3, d: Math.random() * .5 - .25 }));
+  (function draw() {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = document.body.classList.contains("light") ? "rgba(148,163,184,.45)" : "rgba(255,255,255,.45)";
+    ctx.beginPath();
+    for (const p of f) { ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, p.r, 0, 7); p.y += p.s; p.x += p.d; if (p.y > h) { p.y = -5; p.x = Math.random() * w; } }
+    ctx.fill(); requestAnimationFrame(draw);
+  })();
+})();
+
+load();
+render();
+</script>
+</body>
+</html>

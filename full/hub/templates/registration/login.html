@@ -1,0 +1,26 @@
+{% extends "hub/base.html" %}
+{% block title %}Masuk · Team Sourcing Hub{% endblock %}
+{% block content %}
+<div class="max-w-sm mx-auto mt-16 card rounded-2xl p-6 space-y-4">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-white">IK</div>
+    <div>
+      <h1 class="font-bold">Team Sourcing Hub</h1>
+      <p class="text-xs muted">{{ season.emoji }} {{ season.name }} season</p>
+    </div>
+  </div>
+  {% if form.errors %}<p class="text-xs text-rose-400 font-semibold">Username atau password salah.</p>{% endif %}
+  <form method="post" class="space-y-3">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label class="block text-xs font-semibold">Username
+      <input name="username" autocomplete="username" required autofocus class="w-full mt-1">
+    </label>
+    <label class="block text-xs font-semibold">Password
+      <input name="password" type="password" autocomplete="current-password" required class="w-full mt-1">
+    </label>
+    <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-lg text-sm">Masuk</button>
+  </form>
+  <p class="text-[11px] muted">Lupa password? Minta Admin reset lewat menu Akun.</p>
+</div>
+{% endblock %}

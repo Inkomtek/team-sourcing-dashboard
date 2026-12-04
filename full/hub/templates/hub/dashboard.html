@@ -1,0 +1,185 @@
+{% extends "hub/base.html" %}
+{% load hub_tags %}
+{% block content %}
+{% with here=request.get_full_path %}
+<datalist id="pt-list">{% for n in pt_names %}<option value="{{ n }}">{% endfor %}</datalist>
+<datalist id="vendor-list">{% for n in vendors %}<option value="{{ n }}">{% endfor %}</datalist>
+
+<section class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+  <div class="card rounded-xl p-4"><p class="text-xs muted">Total Request</p><p class="text-2xl font-bold mt-1">{{ counts.total }}</p></div>
+  <div class="card rounded-xl p-4"><p class="text-xs text-amber-400">Menunggu Harga</p><p class="text-2xl font-bold text-amber-400 mt-1">{{ counts.waiting }}</p></div>
+  <div class="card rounded-xl p-4"><p class="text-xs text-emerald-400">Harga Siap</p><p class="text-2xl font-bold text-emerald-400 mt-1">{{ counts.ready }} <span class="text-sm">({{ counts.ready_pct }}%)</span></p></div>
+  <div class="card rounded-xl p-4"><p class="text-xs text-blue-400">Project</p><p class="text-2xl font-bold text-blue-400 mt-1">{{ counts.project }}</p></div>
+  <div class="card rounded-xl p-4"><p class="text-xs text-teal-400">Retail</p><p class="text-2xl font-bold text-teal-400 mt-1">{{ counts.retail }}</p></div>
+</section>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <section class="lg:col-span-4 card rounded-xl p-5 h-fit">
+    <h2 class="font-bold mb-1">Upload Kebutuhan Baru</h2>
+    <p class="text-xs muted mb-4">Isi nama PT &amp; detail barang agar Admin langsung notice.</p>
+    <form method="post" action="{% url 'create_request' %}" class="space-y-3">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+      <label class="block text-xs font-semibold">Nama PT User *<input name="pt_name" list="pt-list" autocomplete="off" required maxlength="200" placeholder="Contoh: PT Siloam International Hospitals" class="w-full mt-1"></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-xs font-semibold">Kategori *
+          <select name="category" class="w-full mt-1">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
+        </label>
+        <label class="block text-xs font-semibold">Target Deadline<input type="date" name="deadline" class="w-full mt-1"></label>
+      </div>
+      <label class="block text-xs font-semibold">Detail Kebutuhan / Spesifikasi *<textarea name="items_detail" rows="3" required placeholder="Contoh: 20 unit Laptop i5 RAM 16GB..." class="w-full mt-1"></textarea></label>
+      <label class="block text-xs font-semibold">Catatan Sales<input name="sales_note" maxlength="300" placeholder="Contoh: butuh penawaran cepat minggu ini" class="w-full mt-1"></label>
+      <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-lg text-sm">+ Kirim ke Admin</button>
+    </form>
+  </section>
+
+  <section class="lg:col-span-8 space-y-4">
+    <nav class="card rounded-xl p-2 flex flex-wrap gap-2">
+      {% for key, label in tabs %}
+        <a href="?tab={{ key }}" class="px-3.5 py-2 rounded-lg text-xs font-bold {% if tab == key %}bg-blue-600 text-white{% else %}sunk hover:border-blue-500{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <form method="get" class="card rounded-xl p-3 flex flex-wrap items-center gap-2">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <select name="category" onchange="this.form.submit()"><option value="">Semua Kategori</option>{% for c in categories %}<option {% if f.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+      <select name="time" onchange="this.form.submit()">
+        <option value="">Semua Waktu</option>
+        <option value="today" {% if f.time == "today" %}selected{% endif %}>Hari Ini</option>
+        <option value="week" {% if f.time == "week" %}selected{% endif %}>7 Hari</option>
+        <option value="month" {% if f.time == "month" %}selected{% endif %}>30 Hari</option>
+      </select>
+      <select name="status" onchange="this.form.submit()"><option value="">Semua Status</option>{% for v, l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="sales" onchange="this.form.submit()"><option value="">Semua Pembuat</option>{% for s in sales_users %}<option value="{{ s.pk }}" {% if f.sales == s.pk|stringformat:"s" %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+      <select name="deadline" onchange="this.form.submit()">
+        <option value="">Semua Deadline</option>
+        <option value="soon" {% if f.deadline == "soon" %}selected{% endif %}>Deadline ≤ 3 hari</option>
+        <option value="overdue" {% if f.deadline == "overdue" %}selected{% endif %}>Lewat deadline</option>
+      </select>
+      <input name="q" value="{{ f.q|default:'' }}" placeholder="Cari PT, barang, vendor, kode Odoo..." class="flex-1 min-w-[10rem]">
+      <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">Cari</button>
+    </form>
+
+    {% if counts.alternative and tab != "archive" %}
+      <a href="?tab={{ tab }}&status=ALTERNATIVE" class="block bg-orange-500/15 border border-orange-500/40 text-orange-300 rounded-xl px-4 py-3 text-xs font-semibold">🔄 {{ counts.alternative }} request unitnya kosong &amp; ada opsi pengganti. Lihat →</a>
+    {% endif %}
+
+    {% for r in rows %}
+    <article class="card rounded-xl p-5 space-y-3">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">
+            <span class="muted font-bold">{{ r.code }}</span>
+            <span class="px-2 py-0.5 rounded-md {% if r.category == 'Project' %}bg-indigo-500/20 text-indigo-300{% else %}bg-teal-500/20 text-teal-300{% endif %}">{{ r.category }}</span>
+            <span class="px-2.5 py-0.5 rounded-full border
+              {% if r.status == 'READY' %}bg-emerald-500/20 text-emerald-300 border-emerald-500/40
+              {% elif r.status == 'CHECKING' %}bg-blue-500/20 text-blue-300 border-blue-500/40
+              {% elif r.status == 'ALTERNATIVE' %}bg-orange-500/20 text-orange-300 border-orange-500/40
+              {% elif r.status == 'CLOSED' %}bg-slate-500/20 text-slate-300 border-slate-500/40
+              {% else %}bg-amber-500/20 text-amber-300 border-amber-500/40{% endif %}">{{ r.get_status_display }}</span>
+            {% if q and r.is_archived %}<span class="px-2.5 py-0.5 rounded-full bg-slate-500/20 text-slate-300 border border-slate-500/40">Arsip</span>{% endif %}
+            {% if r.is_overdue %}<span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white">⏰ Lewat deadline</span>{% endif %}
+            {% if r.is_stale %}<span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ &gt;2 hari belum siap</span>{% endif %}
+          </div>
+          <h3 class="font-bold mt-1 break-words">{{ r.pt_name }}</h3>
+          <p class="text-xs muted">Oleh <b>{{ r.sales }}</b> · Dibuat {{ r.created_at|date:"d M Y H:i" }} · Deadline {{ r.deadline|date:"d M Y"|default:"-" }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+        <form method="post" action="{% url 'duplicate_request' r.pk %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+          <button title="Buat request baru dengan isi yang sama" class="px-2.5 py-1.5 rounded-lg sunk text-xs font-semibold hover:border-blue-500">⧉ Duplikat</button>
+        </form>
+        {% if user.is_hub_admin or r.sales_id == user.id %}
+        {% if r.status != "CLOSED" %}
+        <form method="post" action="{% url 'remind' r.pk %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+          <button title="{% if user.is_hub_admin %}Kabari Sales pemilik lewat Telegram{% else %}Ingatkan Admin tim lewat Telegram{% endif %}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-xs font-semibold">🔔 {% if user.is_hub_admin %}Info Sales{% else %}Remind Admin{% endif %}</button>
+        </form>
+        {% endif %}
+        <a href="{% url 'edit_request' r.pk %}" title="Edit request" class="px-2.5 py-1.5 rounded-lg sunk text-xs font-semibold hover:border-blue-500">✏️ Edit</a>
+        {% if user.is_hub_admin or not r.prices.all %}
+        <form method="post" action="{% url 'delete_request' r.pk %}" onsubmit="return this.dataset.ok === '1' || (this.dataset.ok = '1', this.querySelector('button').textContent = 'Yakin hapus?', false)">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+          <button title="Hapus request beserta harga dan riwayatnya" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-semibold">🗑️ Hapus</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'change_status' r.pk %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+          <select name="status" onchange="this.form.submit()" aria-label="Ubah status">
+            {% for v, l in statuses %}<option value="{{ v }}" {% if r.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select>
+        </form>
+        {% endif %}
+        </div>
+      </div>
+
+      <div class="sunk rounded-lg p-3 text-sm">
+        <p class="font-medium whitespace-pre-line break-words">{{ r.items_detail }}</p>
+        {% if r.sales_note %}<p class="text-xs muted mt-1">Catatan Sales: {{ r.sales_note }}</p>{% endif %}
+      </div>
+
+      <div class="space-y-2">
+        <p class="text-xs font-bold uppercase tracking-wide muted">Harga Vendor</p>
+        {% for v in r.prices.all %}
+          <div class="border rounded-lg px-3.5 py-2.5 text-xs space-y-1.5 {% if v.is_chosen %}ring-2 ring-yellow-400 {% endif %}{% if v.is_alternative %}bg-orange-500/10 border-orange-500/40{% else %}bg-emerald-500/10 border-emerald-500/30{% endif %}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                {% if v.is_chosen %}<span class="px-1.5 py-0.5 rounded bg-yellow-400 text-slate-900 text-[10px] font-bold">⭐ DIPAKAI</span>{% endif %}
+                {% if v.is_alternative %}<span class="px-1.5 py-0.5 rounded bg-orange-500 text-white text-[10px] font-bold">PENGGANTI</span>{% endif %}
+                <b class="{% if v.is_alternative %}text-orange-300{% else %}text-emerald-300{% endif %}">{{ v.vendor }}</b>
+                {% if v.odoo_code %}<span class="px-2 py-0.5 rounded sunk text-[10px] font-mono">Odoo: {{ v.odoo_code }}</span>{% endif %}
+              </div>
+              <div class="flex items-center gap-2">
+                <b class="text-sm {% if v.is_alternative %}text-orange-300{% else %}text-emerald-400{% endif %}">{{ v.amount|rupiah }}</b>{% if v.price %}<span class="muted">{{ v.price }}</span>{% endif %}
+                {% if user.is_hub_admin or r.sales_id == user.id %}
+                <form method="post" action="{% url 'choose_price' v.pk %}">
+                  {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+                  <button title="{% if v.is_chosen %}Batal pakai{% else %}Tandai harga ini yang dipakai{% endif %}" class="px-2 py-0.5 rounded bg-yellow-400/20 hover:bg-yellow-400/40 text-yellow-300 text-[11px] font-semibold">{% if v.is_chosen %}Batal{% else %}⭐ Pakai{% endif %}</button>
+                </form>
+                {% endif %}
+                {% if user.is_hub_admin %}
+                <a href="{% url 'edit_price' v.pk %}" title="Edit harga ini" class="px-2 py-0.5 rounded sunk text-[11px] font-semibold hover:border-blue-500">✏️</a>
+                <form method="post" action="{% url 'delete_price' v.pk %}" onsubmit="return this.dataset.ok === '1' || (this.dataset.ok = '1', this.querySelector('button').textContent = 'Yakin?', false)">
+                  {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+                  <button title="Hapus harga ini" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-[11px] font-semibold">🗑️</button>
+                </form>
+                {% endif %}
+              </div>
+            </div>
+            {% if v.note %}<p class="whitespace-pre-line border-t border-white/10 pt-1.5">{{ v.note }}</p>{% endif %}
+          </div>
+        {% empty %}
+          <p class="text-xs muted italic">Belum ada input harga dari Admin.</p>
+        {% endfor %}
+
+        {% if user.is_hub_admin %}
+        <form method="post" action="{% url 'add_price' r.pk %}" class="space-y-2 pt-1">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input name="vendor" list="vendor-list" autocomplete="off" required maxlength="200" placeholder="Nama Vendor / Barang Pengganti" class="sm:col-span-4">
+            <input name="odoo_code" maxlength="60" placeholder="Kode Odoo" class="sm:col-span-2">
+            <input name="amount" type="number" min="0" step="1" required inputmode="numeric" placeholder="Harga Rp (mis: 12500000)" class="sm:col-span-3">
+            <input name="price" maxlength="60" placeholder="Ket. (/unit, incl PPN)" class="sm:col-span-3">
+          </div>
+          <textarea name="note" rows="2" placeholder="Note / Spesifikasi lengkap / Lead time..." class="w-full"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button name="alternative" value="0" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-2 text-xs font-semibold">+ Tambah Harga Vendor</button>
+            <button name="alternative" value="1" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg px-3 py-2 text-xs font-semibold">🔄 Unit Kosong (Ajukan Pengganti)</button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+
+      <details class="pt-2 border-t border-[var(--border)]">
+        <summary class="text-[11px] font-semibold muted cursor-pointer">Riwayat Aktivitas ({{ r.history.all|length }})</summary>
+        <div class="space-y-0.5 max-h-32 overflow-y-auto mt-1">
+          {% for h in r.history.all %}<p class="text-[11px] muted">• <b>{{ h.by }}</b>: {{ h.action }} ({{ h.at|date:"d M H:i" }})</p>{% endfor %}
+        </div>
+      </details>
+    </article>
+    {% empty %}
+      <div class="card rounded-xl p-8 text-center text-sm muted">Belum ada data sesuai filter.</div>
+    {% endfor %}
+  </section>
+</div>
+{% endwith %}
+{% endblock %}

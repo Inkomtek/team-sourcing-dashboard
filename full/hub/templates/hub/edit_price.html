@@ -1,0 +1,25 @@
+{% extends "hub/base.html" %}
+{% block title %}Edit Harga · Team Sourcing Hub{% endblock %}
+{% block content %}
+<div class="max-w-xl card rounded-2xl p-6 space-y-4">
+  <div>
+    <h2 class="font-bold text-lg">Edit Harga Vendor</h2>
+    <p class="text-xs muted">{{ price.request.code }} · {{ price.request.pt_name }}{% if price.is_alternative %} · <b class="text-orange-300">Pengganti</b>{% endif %}. Perubahan tercatat di riwayat.</p>
+  </div>
+  <form method="post" class="space-y-3">
+    {% csrf_token %}
+    <label class="block text-xs font-semibold">Nama Vendor / Barang *<input name="vendor" required maxlength="200" value="{{ form.vendor.value|default:'' }}" class="w-full mt-1"></label>
+    <div class="grid grid-cols-2 gap-3">
+      <label class="block text-xs font-semibold">Kode Odoo<input name="odoo_code" maxlength="60" value="{{ form.odoo_code.value|default:'' }}" class="w-full mt-1"></label>
+      <label class="block text-xs font-semibold">Harga Rp *<input name="amount" type="number" min="0" step="1" required inputmode="numeric" value="{{ form.amount.value|default:'' }}" class="w-full mt-1"></label>
+    </div>
+    <label class="block text-xs font-semibold">Keterangan harga<input name="price" maxlength="60" placeholder="/unit, incl PPN" value="{{ form.price.value|default:'' }}" class="w-full mt-1"></label>
+    <label class="block text-xs font-semibold">Note / Spesifikasi / Lead time<textarea name="note" rows="4" class="w-full mt-1">{{ form.note.value|default:'' }}</textarea></label>
+    {% if form.errors %}<p class="text-xs text-rose-400">{{ form.errors }}</p>{% endif %}
+    <div class="flex gap-2">
+      <button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">Simpan</button>
+      <a href="{% url 'dashboard' %}" class="sunk px-4 py-2 rounded-lg text-sm font-semibold">Batal</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

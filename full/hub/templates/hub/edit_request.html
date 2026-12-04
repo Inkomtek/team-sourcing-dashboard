@@ -1,0 +1,27 @@
+{% extends "hub/base.html" %}
+{% block title %}Edit {{ r.code }} · Team Sourcing Hub{% endblock %}
+{% block content %}
+<div class="max-w-xl card rounded-2xl p-6 space-y-4">
+  <div>
+    <h2 class="font-bold text-lg">Edit {{ r.code }}</h2>
+    <p class="text-xs muted">Oleh {{ r.sales }} · Dibuat {{ r.created_at|date:"d M Y H:i" }}. Perubahan tercatat di riwayat.</p>
+  </div>
+  <form method="post" class="space-y-3">
+    {% csrf_token %}
+    <label class="block text-xs font-semibold">Nama PT User *<input name="pt_name" required maxlength="200" value="{{ form.pt_name.value|default:'' }}" class="w-full mt-1"></label>
+    <div class="grid grid-cols-2 gap-3">
+      <label class="block text-xs font-semibold">Kategori *
+        <select name="category" class="w-full mt-1">{% for v, l in form.fields.category.choices %}{% if v %}<option value="{{ v }}" {% if form.category.value == v %}selected{% endif %}>{{ l }}</option>{% endif %}{% endfor %}</select>
+      </label>
+      <label class="block text-xs font-semibold">Target Deadline<input type="date" name="deadline" value="{{ form.deadline.value|date:'Y-m-d'|default:form.deadline.value|default:'' }}" class="w-full mt-1"></label>
+    </div>
+    <label class="block text-xs font-semibold">Detail Kebutuhan / Spesifikasi *<textarea name="items_detail" rows="5" required class="w-full mt-1">{{ form.items_detail.value|default:'' }}</textarea></label>
+    <label class="block text-xs font-semibold">Catatan Sales<input name="sales_note" maxlength="300" value="{{ form.sales_note.value|default:'' }}" class="w-full mt-1"></label>
+    {% if form.errors %}<p class="text-xs text-rose-400">{{ form.errors }}</p>{% endif %}
+    <div class="flex gap-2">
+      <button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">Simpan</button>
+      <a href="{% url 'dashboard' %}" class="sunk px-4 py-2 rounded-lg text-sm font-semibold">Batal</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

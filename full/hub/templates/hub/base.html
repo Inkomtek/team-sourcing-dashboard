@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Team Sourcing Hub{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#090f1e; --card:#131c31; --border:#1f2d4d; --text:#f8fafc; --muted:#94a3b8; --input:#0b1326; }
+    body.light { --bg:#f1f5f9; --card:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --input:#f8fafc; }
+    body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+    .card { background:var(--card); border:1px solid var(--border); }
+    .muted { color:var(--muted); }
+    /* "body" menaikkan spesifisitas di atas preflight Tailwind CDN yang disuntik belakangan */
+    body input:not([type=checkbox]), body select, body textarea { background:var(--input); border:1px solid var(--border); color:var(--text); border-radius:.5rem; padding:.45rem .75rem; font-size:.8rem; }
+    body input:focus, body select:focus, body textarea:focus { outline:none; border-color:#3b82f6; }
+    .sunk { background:var(--input); border:1px solid var(--border); }
+    #fx { position:fixed; inset:0; pointer-events:none; z-index:40; }
+  </style>
+</head>
+<body class="min-h-screen">
+  {% if season.name == "Winter" %}<canvas id="fx"></canvas>{% endif %}
+  {% if user.is_authenticated %}
+  <header class="bg-[#070c18] border-b border-[#1f2d4d] sticky top-0 z-30 text-white">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <a href="{% url 'dashboard' %}" class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-500 flex items-center justify-center font-bold">IK</div>
+        <div>
+          <h1 class="font-bold leading-tight">Team Sourcing &amp; Pricing Hub</h1>
+          <p class="text-xs text-slate-400">{{ season.emoji }} {{ season.name }} season</p>
+        </div>
+      </a>
+      <div class="flex items-center gap-2 text-xs">
+        <button onclick="toggleTheme()" id="themeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg px-2.5 py-1.5">🌙</button>
+        <span class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700">{{ user }} · {{ user.get_role_display }}</span>
+        <a href="{% url 'settings' %}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">⚙️ Settings</a>
+        {% if user.is_staff %}<a href="{% url 'admin:index' %}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">👥 Akun</a>{% endif %}
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="px-2.5 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-600">Keluar</button></form>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6 relative z-10">
+    {% for m in messages %}
+      <div class="rounded-xl px-4 py-3 text-sm font-semibold {% if m.level_tag == 'error' %}bg-rose-500/15 text-rose-300 border border-rose-500/40{% else %}bg-emerald-500/15 text-emerald-300 border border-emerald-500/40{% endif %}">{{ m }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    function toggleTheme() {
+      const light = document.body.classList.toggle("light");
+      try { localStorage.setItem("hub_theme", light ? "light" : "dark"); } catch {}
+      const b = document.getElementById("themeBtn"); if (b) b.textContent = light ? "☀️" : "🌙";
+    }
+    try { if (localStorage.getItem("hub_theme") === "light") toggleTheme(); } catch {}
+
+    (function snow() {
+      const c = document.getElementById("fx");
+      if (!c || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const ctx = c.getContext("2d");
+      let w = c.width = innerWidth, h = c.height = innerHeight;
+      addEventListener("resize", () => { w = c.width = innerWidth; h = c.height = innerHeight; });
+      const f = Array.from({ length: 40 }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 2.2 + .8, s: Math.random() * .7 + .3, d: Math.random() * .5 - .25 }));
+      (function draw() {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = document.body.classList.contains("light") ? "rgba(148,163,184,.45)" : "rgba(255,255,255,.45)";
+        ctx.beginPath();
+        for (const p of f) { ctx.moveTo(p.x, p.y); ctx.arc(p.x, p.y, p.r, 0, 7); p.y += p.s; p.x += p.d; if (p.y > h) { p.y = -5; p.x = Math.random() * w; } }
+        ctx.fill(); requestAnimationFrame(draw);
+      })();
+    })();
+  </script>
+</body>
+</html>
