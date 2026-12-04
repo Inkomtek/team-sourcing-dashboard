@@ -31,10 +31,11 @@
       <div class="w-9 h-9 rounded-lg bg-indigo-500 flex items-center justify-center font-bold">IK</div>
       <div>
         <h1 class="font-bold leading-tight">Team Sourcing &amp; Pricing Hub</h1>
-        <p class="text-xs text-slate-400"><span id="season"></span> · versi HTML (data di browser ini)</p>
+        <p class="text-xs text-slate-400"><span id="season"></span> · versi HTML</p>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span id="sync"></span>
       <button data-action="theme" id="themeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg px-2.5 py-1.5">🌙</button>
       <label class="sr-only" for="who">Masuk sebagai</label>
       <select id="who" class="!bg-slate-800 !border-slate-700 !text-white"></select>
@@ -85,6 +86,8 @@
 
 <dialog id="dlg"><div id="dlgBody" class="p-6 space-y-4"></div></dialog>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 "use strict";
 // ---------- Penyimpanan ----------
@@ -107,17 +110,77 @@ function seed() {
   };
 }
 
-let db;
+// ---------- Firebase (kosongkan projectId untuk mode lokal/localStorage) ----------
+const firebaseConfig = {
+  apiKey: "AIzaSyBPqFdVUYcPjkOFtc8sn6W6gblKyU7RPvU",
+  authDomain: "wirapandu-team-hub.firebaseapp.com",
+  projectId: "wirapandu-team-hub",
+  storageBucket: "wirapandu-team-hub.firebasestorage.app",
+  messagingSenderId: "345479992499",
+  appId: "1:345479992499:web:e9b153021cbb3693f30cc6",
+};
+const ONLINE = Boolean(firebaseConfig.projectId && window.firebase);
+// shortcut: semua data dalam satu dokumen Firestore (batas 1 MB, kira-kira 1.500-2.000 request); pecah per request bila mendekati.
+const docRef = ONLINE ? (firebase.initializeApp(firebaseConfig), firebase.firestore().collection("team_sourcing_hub").doc("state")) : null;
+
+let db, baseVersion = 0, ready = !ONLINE;
 function load() {
+  if (ONLINE) return; // data datang dari onSnapshot
   try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { db = seed(); }
 }
+
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); }
-  catch { flash("Gagal menyimpan: penyimpanan browser penuh atau diblokir. Export backup sekarang.", true); }
+  if (!ONLINE) {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); }
+    catch { flash("Gagal menyimpan: penyimpanan browser penuh atau diblokir. Export backup sekarang.", true); }
+    render();
+    return;
+  }
+  // Transaksi + nomor versi: bila orang lain menyimpan lebih dulu, simpanan ini ditolak (tidak menimpa diam-diam).
+  const expected = baseVersion;
+  db.version = expected + 1;
+  const payload = JSON.parse(JSON.stringify(db)); // buang undefined, Firestore menolaknya
   render();
+  firebase.firestore().runTransaction(async tx => {
+    const snap = await tx.get(docRef);
+    const current = snap.exists ? (snap.data().version || 0) : 0;
+    if (current !== expected) throw new Error("conflict");
+    tx.set(docRef, payload);
+  }).then(() => { baseVersion = payload.version; })
+    .catch(err => {
+      flash(err.message === "conflict"
+        ? "Data baru saja diubah orang lain. Perubahan Anda tidak tersimpan; tampilan sudah diperbarui, silakan ulangi."
+        : "Gagal menyimpan ke Firebase: " + (err.code || err.message), true);
+      refresh();
+    });
 }
-// Tab lain mengubah data -> tampilkan ulang.
-addEventListener("storage", e => { if (e.key === KEY) { load(); render(); } });
+
+async function refresh() {
+  const snap = await docRef.get();
+  if (snap.exists) { db = snap.data(); baseVersion = db.version || 0; render(); }
+}
+
+function setSync(text, ok) {
+  const el = $("#sync");
+  el.textContent = text;
+  el.className = "px-2.5 py-1.5 rounded-lg border " + (ok ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" : "bg-amber-500/20 text-amber-300 border-amber-500/30");
+}
+
+function connect() {
+  if (!ONLINE) {
+    setSync("Mode lokal (browser ini)", false);
+    // Tab lain di browser yang sama mengubah data -> tampilkan ulang.
+    addEventListener("storage", e => { if (e.key === KEY) { load(); render(); } });
+    return;
+  }
+  setSync("Menghubungkan Firebase…", false);
+  docRef.onSnapshot(snap => {
+    if (!snap.exists) { db = seed(); baseVersion = 0; ready = true; save(); return; } // pertama kali: isi data awal
+    db = snap.data(); baseVersion = db.version || 0; ready = true;
+    setSync("Online sync (Firebase)", true);
+    render();
+  }, err => setSync("Firebase gagal: " + (err.code || err.message), false));
+}
 
 // ---------- Bantuan ----------
 const $ = s => document.querySelector(s);
@@ -279,15 +342,16 @@ function card(r, u, q) {
 }
 
 function render() {
+  if (!ready) return;
   const u = me();
   // Header & pilihan user
   $("#who").innerHTML = db.users.map(x => `<option value="${x.id}" ${x.id === u.id ? "selected" : ""}>${esc(x.name)} · ${x.role === "ADMIN" ? "Admin" : "Sales"}</option>`).join("");
 
   // Statistik
-  const R = db.requests, total = R.length, cnt = s => R.filter(r => r.status === s).length, ready = cnt("READY");
+  const R = db.requests, total = R.length, cnt = s => R.filter(r => r.status === s).length, readyCount = cnt("READY");
   const stat = (label, val, cls) => `<div class="card rounded-xl p-4"><p class="text-xs ${cls}">${label}</p><p class="text-2xl font-bold mt-1 ${cls}">${val}</p></div>`;
   $("#stats").innerHTML = stat("Total Request", total, "") + stat("Menunggu Harga", cnt("WAITING"), "text-amber-400")
-    + stat("Harga Siap", `${ready} <span class="text-sm">(${total ? Math.round(ready / total * 100) : 0}%)</span>`, "text-emerald-400")
+    + stat("Harga Siap", `${readyCount} <span class="text-sm">(${total ? Math.round(readyCount / total * 100) : 0}%)</span>`, "text-emerald-400")
     + stat("Project", R.filter(r => r.category === "Project").length, "text-blue-400") + stat("Retail", R.filter(r => r.category === "Retail").length, "text-teal-400");
 
   // Pengingat untuk saya
@@ -512,7 +576,7 @@ function openSettings() {
     </section>
     <section class="space-y-2">
       <h3 class="font-semibold text-sm">Backup</h3>
-      <p class="text-xs muted">Data hanya tersimpan di browser ini. Hapus data browser = data hilang. Export rutin.</p>
+      <p class="text-xs muted">${ONLINE ? "Data tersimpan di Firebase dan dipakai bersama. Import akan MENIMPA data semua user." : "Data hanya tersimpan di browser ini. Hapus data browser = data hilang."} Export rutin.</p>
       <div class="flex flex-wrap gap-2">
         <button data-export class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold">Export JSON</button>
         <label class="px-3 py-1.5 rounded-lg sunk text-xs font-semibold cursor-pointer">Import JSON<input type="file" accept="application/json" data-import hidden></label>
@@ -554,7 +618,7 @@ dlg.addEventListener("change", e => {
     file.text().then(txt => {
       const data = JSON.parse(txt);
       if (!Array.isArray(data.users) || !Array.isArray(data.requests) || !Array.isArray(data.teams)) throw new Error("format");
-      db = { reminders: [], seq: 0, ...data };
+      db = { reminders: [], seq: 0, ...data, version: db.version };
       db.seq = Math.max(db.seq, ...db.requests.map(r => r.n), 0);
       save(); dlg.close(); flash(`Import berhasil: ${db.requests.length} request.`);
     }).catch(() => flash("File bukan backup yang valid.", true));
@@ -602,6 +666,7 @@ if (seasonName === "Winter" && !matchMedia("(prefers-reduced-motion: reduce)").m
 })();
 
 load();
+connect();
 render();
 </script>
 </body>
